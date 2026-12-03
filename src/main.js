@@ -1,4 +1,5 @@
 import { createCitationChipsFeature } from './features/citation-chips.js';
+import { createDictationFeature } from './features/dictation.js';
 import { createPageScrollFeature } from './features/page-scroll.js';
 import { createSearchThreadsFeature } from './features/search-threads.js';
 import { createSidebarToggleFeature } from './features/sidebar-toggle.js';
@@ -8,6 +9,7 @@ export function bootstrapGoogleAiSearchShortcuts(doc = document) {
     createPageScrollFeature({ doc }),
     createSearchThreadsFeature({ doc, observe: true }),
     createSidebarToggleFeature({ doc }),
+    createDictationFeature({ doc }),
     createCitationChipsFeature({ doc }),
   ];
 

@@ -4,11 +4,15 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-import { buildUserscript } from './build.mjs';
-
 const ROOT_DIR = path.resolve(import.meta.dirname, '..');
+const BUILD_MODULE_URL = pathToFileURL(path.join(import.meta.dirname, 'build.mjs')).href;
 const HARNESS_FILE = path.join(ROOT_DIR, 'test/fixture/ai-search-harness.html');
 const PORT = Number(process.env.PORT || 4174);
+
+async function loadFreshBuildUserscript() {
+  const mod = await import(`${BUILD_MODULE_URL}?t=${Date.now()}`);
+  return mod.buildUserscript;
+}
 
 export function createDevLoaderScript({ port = PORT } = {}) {
   const bundleUrl = `http://127.0.0.1:${port}/dist/google-ai-search-shortcuts.user.js`;
@@ -69,7 +73,7 @@ export function createDevLoaderScript({ port = PORT } = {}) {
 }
 
 function startServer() {
-  const server = http.createServer((req, res) => {
+  const server = http.createServer(async (req, res) => {
     const urlPath = (req.url || '/').split('?')[0];
 
     if (urlPath === '/') {
@@ -95,6 +99,7 @@ function startServer() {
 
     if (urlPath === '/dist/google-ai-search-shortcuts.user.js') {
       try {
+        const buildUserscript = await loadFreshBuildUserscript();
         const { bundle } = buildUserscript({ write: true, log: false });
         const hash = crypto.createHash('sha256').update(bundle).digest('hex').slice(0, 8);
         res.writeHead(200, {

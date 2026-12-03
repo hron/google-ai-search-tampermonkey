@@ -55,6 +55,44 @@ describe('built userscript artifact', () => {
     assert.doesNotThrow(() => new vm.Script(source, { filename: 'google-ai-search-shortcuts.user.js' }));
   });
 
+  it('executes and bootstraps all registered features without runtime ReferenceErrors', () => {
+    assert.ok(fs.existsSync(DIST_PATH), 'dist/google-ai-search-shortcuts.user.js must exist after build');
+    const source = fs.readFileSync(DIST_PATH, 'utf8');
+    const listeners = [];
+    const defaultView = {
+      location: { search: '?udm=50', pathname: '/search' },
+      addEventListener(type, fn, opts) {
+        listeners.push({ target: 'window', type, fn, opts });
+      },
+      removeEventListener() {},
+    };
+    const doc = {
+      defaultView,
+      location: defaultView.location,
+      head: { appendChild() {} },
+      documentElement: { appendChild() {} },
+      body: { appendChild() {} },
+      addEventListener(type, fn, opts) {
+        listeners.push({ target: 'document', type, fn, opts });
+      },
+      removeEventListener() {},
+      querySelector() {
+        return null;
+      },
+      querySelectorAll() {
+        return [];
+      },
+      createElement() {
+        return { setAttribute() {}, textContent: '' };
+      },
+    };
+    const ctx = vm.createContext({ document: doc, window: defaultView, URLSearchParams });
+    assert.doesNotThrow(() => {
+      new vm.Script(source, { filename: 'google-ai-search-shortcuts.user.js' }).runInContext(ctx);
+    });
+    assert.ok(listeners.length > 0, 'bootstrap must register feature event listeners');
+  });
+
   it('emits a standalone .meta.js matching the userscript header without script body', () => {
     assert.ok(fs.existsSync(META_PATH), 'dist/google-ai-search-shortcuts.meta.js must exist after build');
     const userSource = fs.readFileSync(DIST_PATH, 'utf8');

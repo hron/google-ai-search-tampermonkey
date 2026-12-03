@@ -355,6 +355,15 @@
                   ></textarea>
                 </div>
               </div>
+              <div class="YHsVn" style="display: flex; justify-content: flex-end; margin-top: 6px;">
+                <button
+                  type="button"
+                  class="uMMzHc vpw7Fc"
+                  aria-label="Microphone"
+                  data-xid="h4gG8"
+                  style="background: transparent; border: none; color: inherit; cursor: pointer; padding: 4px 8px;"
+                >Mic</button>
+              </div>
             </div>
           </div>
         </div>
@@ -406,6 +415,15 @@
     document.getElementById('toggle-theme').addEventListener('click', () => {
       document.body.classList.toggle('light-theme');
     });
+
+    window.__micClickCount = 0;
+    const micBtn = document.querySelector('button[data-xid="h4gG8"]');
+    if (micBtn) {
+      micBtn.addEventListener('click', () => {
+        window.__micClickCount += 1;
+        micBtn.setAttribute('data-mic-clicks', String(window.__micClickCount));
+      });
+    }
 
     // Mock Google AI Mode sidebar & Search threads (mirrors live DOM)
     const MOCK_THREADS = [

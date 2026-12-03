@@ -9,6 +9,11 @@ Toggle the AI Mode history sidebar from anywhere on the page by clicking the nat
 
 - **`Ctrl+B`** (or **`Cmd+B`**): expands the collapsed sidebar or collapses it when open (works across keyboard layouts and locales; leaves `Ctrl+Shift+B` and regular Google Search untouched).
 
+### `Ctrl+M` Start Dictation
+Start voice dictation from anywhere on an AI Mode page by clicking the native Microphone button in the prompt input plate:
+
+- **`Ctrl+M`**: triggers the Microphone button (works across keyboard layouts and locales; leaves extra modifiers, `Cmd+M`, and regular Google Search untouched).
+
 ### Keyboard-first `Ctrl+K` Thread Search
 Adds a command-palette workflow for Google AI Mode's `"Search threads"` sidebar without stealing focus from the search input:
 
@@ -95,6 +100,7 @@ git push origin main --follow-tags
 - `src/features/page-scroll.js` — Smooth `PageUp` / `PageDown` and `ArrowUp` / `ArrowDown` scrolling while the prompt input is focused, plus global `Ctrl+Alt+[` / `Ctrl+Alt+]` (previous / next prompt) navigation.
 - `src/features/search-threads.js` — Keyboard-first `Ctrl+K` thread search & sidebar navigation.
 - `src/features/sidebar-toggle.js` — `Ctrl+B` / `Cmd+B` shortcut that toggles the sidebar via its native open/close buttons.
+- `src/features/dictation.js` — `Ctrl+M` shortcut that starts dictation via the native Microphone button.
 - `src/features/citation-chips.js` — Redirects synthetic (Vimium) clicks on citation chip overlay links to the chip button.
 - `src/main.js` — Feature bootstrapper.
 - `scripts/build.mjs` — Zero-dependency bundler generating `dist/google-ai-search-shortcuts.user.js` and `dist/google-ai-search-shortcuts.meta.js`.

@@ -496,6 +496,15 @@ async function verifyAiModeScenario(context, url, label) {
   const afterCtrlBCloseAgain = await getSearchState();
   assert.equal(afterCtrlBCloseAgain.sidebarOpen, false, `${label}: Ctrl+B closes sidebar again`);
 
+  // --- Ctrl+M Dictation E2E ---
+  await pressCtrl('m', 150);
+  const micRes = await send('script.evaluate', {
+    expression: `String(window.__micClickCount || 0)`,
+    target: { context },
+    awaitPromise: true,
+  });
+  assert.equal(Number(micRes.result.value), 1, `${label}: Ctrl+M clicks the Microphone button`);
+
   console.log(`PASS: ${label}`);
 }
 
@@ -515,11 +524,14 @@ async function verifyRegularSearchUntouched(context, url, label) {
       ta.dispatchEvent(kEv);
       const bEv = new KeyboardEvent('keydown', { key: 'b', code: 'KeyB', ctrlKey: true, cancelable: true, bubbles: true });
       ta.dispatchEvent(bEv);
+      const mEv = new KeyboardEvent('keydown', { key: 'm', code: 'KeyM', ctrlKey: true, cancelable: true, bubbles: true });
+      ta.dispatchEvent(mEv);
       return {
         pageDownPrevented: pgEv.defaultPrevented,
         arrowDownPrevented: arrowEv.defaultPrevented,
         ctrlKPrevented: kEv.defaultPrevented,
         ctrlBPrevented: bEv.defaultPrevented,
+        ctrlMPrevented: mEv.defaultPrevented,
       };
     })())`,
     target: { context },
@@ -530,6 +542,7 @@ async function verifyRegularSearchUntouched(context, url, label) {
   assert.equal(state.arrowDownPrevented, false, `${label}: ArrowDown must not be hijacked on regular search`);
   assert.equal(state.ctrlKPrevented, false, `${label}: Ctrl+K must not be hijacked on regular search`);
   assert.equal(state.ctrlBPrevented, false, `${label}: Ctrl+B must not be hijacked on regular search`);
+  assert.equal(state.ctrlMPrevented, false, `${label}: Ctrl+M must not be hijacked on regular search`);
   console.log(`PASS: ${label}`);
 }
 

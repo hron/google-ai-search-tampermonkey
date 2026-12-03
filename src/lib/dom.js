@@ -10,6 +10,9 @@ export const SIDEBAR_SELECTOR =
 export const OPEN_SIDEBAR_BUTTON_SELECTOR =
   'button[aria-label="Open sidebar"]:not([disabled]), button[jsname="JIu0P"]:not([disabled]), button.ONx74b:not([disabled])';
 
+export const MICROPHONE_BUTTON_SELECTOR =
+  'div[data-xid$="-input-plate"] button[data-xid="h4gG8"]:not([disabled]), div[data-xid$="-input-plate"] button[aria-label="Microphone"]:not([disabled]), button[data-xid="h4gG8"]:not([disabled]), button[aria-label="Microphone"]:not([disabled])';
+
 const SIDEBAR_CONTENT_MARKER_SELECTOR =
   '[data-xid="threads-list-root"], [data-xid="aim-threads-view"]';
 
@@ -110,6 +113,28 @@ export function findOpenSidebarButton(doc = document) {
   }
   const btn = doc.querySelector(OPEN_SIDEBAR_BUTTON_SELECTOR);
   return btn && !isElementHidden(btn) ? btn : null;
+}
+
+function hasZeroSizeRect(el) {
+  if (!el || typeof el.getBoundingClientRect !== 'function') return false;
+  try {
+    const rect = el.getBoundingClientRect();
+    return Boolean(rect && rect.width === 0 && rect.height === 0);
+  } catch {
+    return false;
+  }
+}
+
+export function findMicrophoneButton(doc = document) {
+  if (!doc || typeof doc.querySelector !== 'function') return null;
+  if (typeof doc.querySelectorAll === 'function') {
+    for (const btn of doc.querySelectorAll(MICROPHONE_BUTTON_SELECTOR)) {
+      if (!isElementHidden(btn) && !hasZeroSizeRect(btn)) return btn;
+    }
+    return null;
+  }
+  const btn = doc.querySelector(MICROPHONE_BUTTON_SELECTOR);
+  return btn && !isElementHidden(btn) && !hasZeroSizeRect(btn) ? btn : null;
 }
 
 export function findCloseSidebarButton(sidebar) {

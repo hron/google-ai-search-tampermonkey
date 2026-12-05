@@ -14,6 +14,14 @@ Start voice dictation from anywhere on an AI Mode page by clicking the native Mi
 
 - **`Ctrl+M`**: triggers the Microphone button (works across keyboard layouts and locales; leaves extra modifiers, `Cmd+M`, and regular Google Search untouched).
 
+### `Ctrl+Alt+G` Continue in Gemini
+Hand off your active Google Search AI Mode conversation directly into a new conversation on `gemini.google.com`:
+
+- **`Ctrl+Alt+G`** (or the compact Gemini sparkle icon button next to the Microphone button in the active prompt input plate): extracts all conversation turns as structured Markdown (headings, lists, code blocks, tables, inline links, plus a deduplicated `Sources` section with citation URLs) and opens `gemini.google.com` in a new foreground tab (preserving `authuser` if present in the Search URL).
+- Automatically attaches the exported conversation as a `.md` file in Gemini's composer and leaves it as an unsent draft with focus in Gemini's prompt box.
+- Carries over any unsent draft text from AI Mode's `"Ask anything"` input into Gemini's prompt box while leaving the original AI Mode input intact.
+- **Resilient fallbacks**: if file upload cannot attach automatically, pastes the Markdown transcript (+ optional draft) directly into Gemini's prompt box; if Gemini's composer is unavailable (e.g., signed out), displays a dismissible toast with a **"Copy conversation"** button without touching your clipboard automatically.
+
 ### Keyboard-first `Ctrl+K` Thread Search
 Adds a command-palette workflow for Google AI Mode's `"Search threads"` sidebar without stealing focus from the search input:
 
@@ -72,16 +80,17 @@ npm run dev
 2. Open Tampermonkey Dashboard → **Create a new script**.
 3. Paste the contents of `dist/google-ai-search-shortcuts.user.js` and save.
 
-### Option 3: Live local development (Firefox & Chromium, no caching)
-Tampermonkey caches `@require` scripts internally and does not refetch them on page reload. Instead, `npm run dev` serves a separate **`(Local Dev)`** loader userscript that fetches a freshly rebuilt bundle from `127.0.0.1:4174` on every page load via `GM_xmlhttpRequest` (so edits take effect immediately on `F5`, and you can keep your stable script installed and simply toggle between them in Tampermonkey):
+### Option 3: Live local development (Firefox & Chromium, CSP / Trusted Types safe)
+`npm run dev` serves a separate **`(Local Dev)`** loader userscript that loads a freshly rebuilt bundle from `127.0.0.1:4174` via `@require` (which complies with `gemini.google.com`'s strict CSP and `require-trusted-types-for 'script'`, where `new Function()` is blocked):
 
 1. Start the dev server (rebuilds from `src/` automatically on every request):
    ```bash
    npm run dev
    ```
 2. Open **`http://127.0.0.1:4174/dev-loader.user.js`** in your browser and click **Install** in Tampermonkey.
-3. In the Tampermonkey Dashboard, disable the stable **Google AI Search Keyboard Shortcuts** script and enable **Google AI Search Keyboard Shortcuts (Local Dev)** while testing.
-4. Edit files in `src/` and reload `google.com/search?udm=50` — DevTools Console logs `[GAISM Dev] Loaded fresh build (<hash>, <bytes>B)` on each reload (or warns if `npm run dev` isn't running).
+3. In Tampermonkey **Settings → Externals → Update Interval**, select **Always** so every page reload (`F5`) fetches the latest local build immediately.
+4. In the Tampermonkey Dashboard, disable the stable **Google AI Search Keyboard Shortcuts** script and enable **Google AI Search Keyboard Shortcuts (Local Dev)** while testing.
+5. Edit files in `src/` and reload `google.com/search?udm=50` or `gemini.google.com/app`.
 
 ## Releasing
 
@@ -97,11 +106,14 @@ git push origin main --follow-tags
 - `src/meta.js` — Tampermonkey metadata header generator (reads version from `package.json`).
 - `src/lib/dom.js` — Google AI Mode detection, DOM selectors, and helpers.
 - `src/lib/scrolling.js` — Pure spring-based smooth scrolling calculations.
+- `src/lib/conversation-markdown.js` — Google AI Mode conversation DOM-to-Markdown extractor, citation/source URL harvester, and `.md` filename generator.
+- `src/lib/gemini-handoff.js` — Cross-tab handoff storage (`GM_*Value`), URL hash token helpers, and `authuser`-preserving Gemini URL builder.
 - `src/features/page-scroll.js` — Smooth `PageUp` / `PageDown` and `ArrowUp` / `ArrowDown` scrolling while the prompt input is focused, plus global `Ctrl+Alt+[` / `Ctrl+Alt+]` (previous / next prompt) navigation.
 - `src/features/search-threads.js` — Keyboard-first `Ctrl+K` thread search & sidebar navigation.
 - `src/features/sidebar-toggle.js` — `Ctrl+B` / `Cmd+B` shortcut that toggles the sidebar via its native open/close buttons.
 - `src/features/dictation.js` — `Ctrl+M` shortcut that starts dictation via the native Microphone button.
 - `src/features/citation-chips.js` — Redirects synthetic (Vimium) clicks on citation chip overlay links to the chip button.
+- `src/features/continue-in-gemini.js` — `Ctrl+Alt+G` shortcut, input-plate Gemini button, and `gemini.google.com` file-attachment receiver with inline and toast fallbacks.
 - `src/main.js` — Feature bootstrapper.
 - `scripts/build.mjs` — Zero-dependency bundler generating `dist/google-ai-search-shortcuts.user.js` and `dist/google-ai-search-shortcuts.meta.js`.
 - `test/` — Unit tests (`node --test`).

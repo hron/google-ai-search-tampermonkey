@@ -26,6 +26,49 @@ const regularSearchHtml = `<!doctype html>
 </body>
 </html>`;
 
+function buildGeminiMockHtml({ acceptUpload = true, strictCsp = false } = {}) {
+  const nonceAttr = strictCsp ? ' nonce="testnonce"' : '';
+  const scriptTag = strictCsp ? '' : '\n  <script src="/dist/google-ai-search-shortcuts.user.js"></script>';
+  return `<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8" /><title>Gemini Mock</title></head>
+<body data-gaism-gemini-page="true">
+  <div class="xap-uploader-dropzone chat-container" file-drop-zone="">
+    <input-container>
+      <div class="input-area-container">
+        <input-area-v2>
+          <div id="preview-slot"></div>
+          <fieldset>
+            <div class="text-input-field" xapfileselectordropzone="">
+              <rich-textarea>
+                <div class="ql-editor" contenteditable="true" role="textbox" aria-label="Enter a prompt for Gemini"></div>
+              </rich-textarea>
+            </div>
+          </fieldset>
+        </input-area-v2>
+      </div>
+    </input-container>
+  </div>
+  <script${nonceAttr}>
+    window.__attachedFiles = [];
+    const previewSlot = document.getElementById('preview-slot');
+    const dropzone = document.querySelector('[xapfileselectordropzone]');
+    if (${acceptUpload ? 'true' : 'false'} && dropzone) {
+      dropzone.addEventListener('drop', async (ev) => {
+        for (const f of Array.from(ev.dataTransfer?.files || [])) {
+          const text = await f.text();
+          window.__attachedFiles.push({ name: f.name, type: f.type, text });
+          const chip = document.createElement('uploader-file-preview');
+          chip.textContent = f.name;
+          previewSlot.appendChild(chip);
+        }
+      });
+    }
+  </script>${scriptTag}
+</body>
+</html>`;
+}
+
 const server = http.createServer((req, res) => {
   const urlPath = (req.url || '/').split('?')[0];
   if (urlPath === '/' || urlPath === '/search') {
@@ -36,6 +79,24 @@ const server = http.createServer((req, res) => {
   if (urlPath === '/regular-search') {
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
     res.end(regularSearchHtml);
+    return;
+  }
+  if (urlPath === '/gemini') {
+    const u = new URL(req.url, 'http://127.0.0.1');
+    const acceptUpload = u.searchParams.get('upload') !== '0';
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+    res.end(buildGeminiMockHtml({ acceptUpload, strictCsp: false }));
+    return;
+  }
+  if (urlPath === '/csp-gemini') {
+    const u = new URL(req.url, 'http://127.0.0.1');
+    const acceptUpload = u.searchParams.get('upload') !== '0';
+    res.writeHead(200, {
+      'Content-Type': 'text/html; charset=utf-8',
+      'Content-Security-Policy':
+        "default-src 'self'; script-src 'nonce-testnonce'; style-src 'nonce-testnonce';",
+    });
+    res.end(buildGeminiMockHtml({ acceptUpload, strictCsp: true }));
     return;
   }
   if (urlPath === '/csp') {
@@ -100,6 +161,19 @@ fs.writeFileSync(
     style.textContent = css;
     (document.head || document.documentElement).appendChild(style);
     return style;
+  };
+  window.GM_getValue = function(k, fallback) {
+    const v = window.localStorage.getItem('gm:' + k);
+    return v === null ? fallback : v;
+  };
+  window.GM_setValue = function(k, v) {
+    window.localStorage.setItem('gm:' + k, String(v));
+  };
+  window.GM_deleteValue = function(k) {
+    window.localStorage.removeItem('gm:' + k);
+  };
+  window.GM_openInTab = function(url) {
+    document.documentElement.setAttribute('data-gaism-e2e-last-open', url);
   };`,
 );
 fs.writeFileSync(path.join(extDir, 'google-ai-search-shortcuts.user.js'), userscriptJs);
@@ -505,6 +579,144 @@ async function verifyAiModeScenario(context, url, label) {
   });
   assert.equal(Number(micRes.result.value), 1, `${label}: Ctrl+M clicks the Microphone button`);
 
+  // --- Continue in Gemini (Button + Ctrl+Alt+G) E2E ---
+  const geminiSetup = await evalJson(`(() => {
+    window.__e2eOpenedUrls = [];
+    window.open = (u) => {
+      window.__e2eOpenedUrls.push(String(u));
+      document.documentElement.setAttribute('data-gaism-e2e-last-open', String(u));
+      return null;
+    };
+    const btn = document.querySelector('button[data-gaism-continue-gemini="true"]');
+    const ta = document.querySelector('textarea.ITIRGe');
+    ta.value = 'Follow-up draft for Gemini';
+    ta.focus();
+    return {
+      hasButton: Boolean(btn),
+      ariaLabel: btn ? btn.getAttribute('aria-label') : null,
+      beforeMic: Boolean(btn && btn.nextElementSibling && btn.nextElementSibling.getAttribute('data-xid') === 'h4gG8'),
+    };
+  })()`);
+  assert.equal(geminiSetup.hasButton, true, `${label}: Continue in Gemini button is injected`);
+  assert.equal(geminiSetup.ariaLabel, 'Continue in Gemini', `${label}: button aria-label`);
+  assert.equal(geminiSetup.beforeMic, true, `${label}: button placed next to Microphone`);
+
+  // Click button -> triggers handoff & preserves unsent draft in source textarea
+  const afterBtnClick = await evalJson(`(() => {
+    document.querySelector('button[data-gaism-continue-gemini="true"]').click();
+    return {
+      lastOpen: document.documentElement.getAttribute('data-gaism-e2e-last-open') || '',
+      draftIntact: document.querySelector('textarea.ITIRGe').value,
+    };
+  })()`);
+  assert.match(
+    afterBtnClick.lastOpen,
+    /^https:\/\/gemini\.google\.com\/app#gaism-handoff=/,
+    `${label}: clicking button opens Gemini with handoff token`,
+  );
+  assert.equal(
+    afterBtnClick.draftIntact,
+    'Follow-up draft for Gemini',
+    `${label}: source AI Mode draft remains untouched`,
+  );
+
+  // Ctrl+Alt+G also triggers handoff
+  await send('input.performActions', {
+    context,
+    actions: [
+      {
+        type: 'key',
+        id: 'kbd',
+        actions: [
+          { type: 'keyDown', value: '\uE009' },
+          { type: 'keyDown', value: '\uE00A' },
+          { type: 'keyDown', value: 'g' },
+          { type: 'keyUp', value: 'g' },
+          { type: 'keyUp', value: '\uE00A' },
+          { type: 'keyUp', value: '\uE009' },
+        ],
+      },
+    ],
+  });
+  await new Promise((r) => setTimeout(r, 150));
+  const afterShortcut = await evalJson(`(() => ({
+    lastOpen: document.documentElement.getAttribute('data-gaism-e2e-last-open') || '',
+  }))()`);
+  assert.match(
+    afterShortcut.lastOpen,
+    /^https:\/\/gemini\.google\.com\/app#gaism-handoff=/,
+    `${label}: Ctrl+Alt+G triggers Gemini handoff`,
+  );
+  assert.notEqual(
+    afterShortcut.lastOpen,
+    afterBtnClick.lastOpen,
+    `${label}: Ctrl+Alt+G creates a fresh handoff token`,
+  );
+
+  console.log(`PASS: ${label}`);
+  return {
+    btnHandoffHash: new URL(afterBtnClick.lastOpen).hash,
+    shortcutHandoffHash: new URL(afterShortcut.lastOpen).hash,
+  };
+}
+
+async function verifyGeminiReceiverScenario(context, baseUrl, { btnHandoffHash, shortcutHandoffHash }, label) {
+  // 1. Primary path: attach .md file via file input + carry over draft + focus + strip hash
+  await send('browsingContext.navigate', {
+    context,
+    url: `${baseUrl}${btnHandoffHash}`,
+    wait: 'complete',
+  });
+  await new Promise((r) => setTimeout(r, 700));
+
+  const primaryRes = await send('script.evaluate', {
+    expression: `JSON.stringify({
+      hash: location.hash,
+      attachedCount: (window.__attachedFiles || []).length,
+      attachedName: window.__attachedFiles?.[0]?.name || '',
+      attachedText: window.__attachedFiles?.[0]?.text || '',
+      editorText: document.querySelector('.ql-editor')?.textContent || '',
+      editorFocused: document.activeElement === document.querySelector('.ql-editor'),
+      hasToast: Boolean(document.querySelector('[data-gaism-gemini-toast="true"]')),
+    })`,
+    target: { context },
+    awaitPromise: true,
+  });
+  const primary = JSON.parse(primaryRes.result.value);
+  assert.equal(primary.hash, '', `${label}: handoff hash stripped via replaceState`);
+  assert.equal(primary.attachedCount, 1, `${label}: attached exactly one .md file`);
+  assert.match(primary.attachedName, /^explain-orbital-mechanics.*\.md$/, `${label}: slugified .md filename`);
+  assert.match(primary.attachedText, /## User\n\nExplain orbital mechanics/, `${label}: extracted user prompt`);
+  assert.match(primary.attachedText, /## Assistant\n\nParagraph 1:/, `${label}: extracted assistant turns`);
+  assert.equal(primary.editorText, 'Follow-up draft for Gemini', `${label}: carried over unsent draft`);
+  assert.equal(primary.editorFocused, true, `${label}: focused Gemini composer input`);
+  assert.equal(primary.hasToast, false, `${label}: no failure toast on success`);
+
+  // 2. Fallback 1: when upload fails, pastes Markdown + draft into Gemini composer
+  await send('browsingContext.navigate', {
+    context,
+    url: `${baseUrl}?upload=0${shortcutHandoffHash}`,
+    wait: 'complete',
+  });
+  await new Promise((r) => setTimeout(r, 5200));
+
+  const fallbackRes = await send('script.evaluate', {
+    expression: `JSON.stringify({
+      hash: location.hash,
+      attachedCount: (window.__attachedFiles || []).length,
+      editorText: document.querySelector('.ql-editor')?.textContent || '',
+      editorFocused: document.activeElement === document.querySelector('.ql-editor'),
+    })`,
+    target: { context },
+    awaitPromise: true,
+  });
+  const fallback = JSON.parse(fallbackRes.result.value);
+  assert.equal(fallback.hash, '', `${label} fallback: handoff hash stripped`);
+  assert.equal(fallback.attachedCount, 0, `${label} fallback: no file attached when upload unsupported`);
+  assert.match(fallback.editorText, /# Google Search AI Mode Conversation/, `${label} fallback: pasted Markdown`);
+  assert.match(fallback.editorText, /Follow-up draft for Gemini/, `${label} fallback: kept unsent draft`);
+  assert.equal(fallback.editorFocused, true, `${label} fallback: focused Gemini composer input`);
+
   console.log(`PASS: ${label}`);
 }
 
@@ -526,12 +738,16 @@ async function verifyRegularSearchUntouched(context, url, label) {
       ta.dispatchEvent(bEv);
       const mEv = new KeyboardEvent('keydown', { key: 'm', code: 'KeyM', ctrlKey: true, cancelable: true, bubbles: true });
       ta.dispatchEvent(mEv);
+      const gEv = new KeyboardEvent('keydown', { key: 'g', code: 'KeyG', ctrlKey: true, altKey: true, cancelable: true, bubbles: true });
+      ta.dispatchEvent(gEv);
       return {
         pageDownPrevented: pgEv.defaultPrevented,
         arrowDownPrevented: arrowEv.defaultPrevented,
         ctrlKPrevented: kEv.defaultPrevented,
         ctrlBPrevented: bEv.defaultPrevented,
         ctrlMPrevented: mEv.defaultPrevented,
+        ctrlAltGPrevented: gEv.defaultPrevented,
+        hasGeminiBtn: Boolean(document.querySelector('button[data-gaism-continue-gemini="true"]')),
       };
     })())`,
     target: { context },
@@ -543,6 +759,8 @@ async function verifyRegularSearchUntouched(context, url, label) {
   assert.equal(state.ctrlKPrevented, false, `${label}: Ctrl+K must not be hijacked on regular search`);
   assert.equal(state.ctrlBPrevented, false, `${label}: Ctrl+B must not be hijacked on regular search`);
   assert.equal(state.ctrlMPrevented, false, `${label}: Ctrl+M must not be hijacked on regular search`);
+  assert.equal(state.ctrlAltGPrevented, false, `${label}: Ctrl+Alt+G must not be hijacked on regular search`);
+  assert.equal(state.hasGeminiBtn, false, `${label}: Continue in Gemini button must not appear on regular search`);
   console.log(`PASS: ${label}`);
 }
 
@@ -551,10 +769,16 @@ try {
   const tree = await send('browsingContext.getTree');
   const context = tree.contexts[0].context;
 
-  await verifyAiModeScenario(
+  const directTokens = await verifyAiModeScenario(
     context,
     `http://127.0.0.1:${httpPort}/search?udm=50&q=orbital`,
     'Firefox Direct Page (AI Mode)',
+  );
+  await verifyGeminiReceiverScenario(
+    context,
+    `http://127.0.0.1:${httpPort}/gemini`,
+    directTokens,
+    'Firefox Direct Page (Gemini Receiver)',
   );
   await verifyRegularSearchUntouched(
     context,
@@ -563,10 +787,16 @@ try {
   );
 
   await send('webExtension.install', { extensionData: { type: 'path', path: extDir } });
-  await verifyAiModeScenario(
+  const cspTokens = await verifyAiModeScenario(
     context,
     `http://127.0.0.1:${httpPort}/csp?udm=50&q=orbital`,
     'Firefox WebExtension Content Script + Strict CSP',
+  );
+  await verifyGeminiReceiverScenario(
+    context,
+    `http://127.0.0.1:${httpPort}/csp-gemini`,
+    cspTokens,
+    'Firefox WebExtension Content Script + Strict CSP (Gemini Receiver)',
   );
   console.log('All Firefox E2E tests passed.');
 } finally {

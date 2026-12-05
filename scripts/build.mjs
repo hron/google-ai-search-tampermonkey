@@ -13,11 +13,14 @@ const META_OUTPUT_FILE = path.join(DIST_DIR, 'google-ai-search-shortcuts.meta.js
 const SOURCE_FILES = [
   'src/lib/scrolling.js',
   'src/lib/dom.js',
+  'src/lib/conversation-markdown.js',
+  'src/lib/gemini-handoff.js',
   'src/features/page-scroll.js',
   'src/features/search-threads.js',
   'src/features/sidebar-toggle.js',
   'src/features/dictation.js',
   'src/features/citation-chips.js',
+  'src/features/continue-in-gemini.js',
   'src/main.js',
 ];
 

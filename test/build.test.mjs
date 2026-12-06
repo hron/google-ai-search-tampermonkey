@@ -45,13 +45,7 @@ describe('built userscript artifact', () => {
     );
     assert.match(source, /\/\/ @match\s+https:\/\/www\.google\.com\/search\*/);
     assert.match(source, /\/\/ @match\s+https:\/\/google\.com\/search\*/);
-    assert.match(source, /\/\/ @match\s+https:\/\/gemini\.google\.com\/\*/);
     assert.match(source, /\/\/ @grant\s+GM_addStyle/);
-    assert.match(source, /\/\/ @grant\s+GM_getValue/);
-    assert.match(source, /\/\/ @grant\s+GM_setValue/);
-    assert.match(source, /\/\/ @grant\s+GM_deleteValue/);
-    assert.match(source, /\/\/ @grant\s+GM_openInTab/);
-    assert.match(source, /\/\/ @noframes/);
     assert.match(source, /\/\/ ==\/UserScript==/);
 
     // Must not contain top-level ESM import/export statements
@@ -110,19 +104,14 @@ describe('built userscript artifact', () => {
     assert.doesNotMatch(metaSource, /\(function\s*\(\)/);
   });
 
-  it('generates a CSP- and Trusted-Types-safe Tampermonkey dev loader using @require', () => {
+  it('generates a valid live-reload Tampermonkey dev loader using GM_xmlhttpRequest', () => {
     const loader = createDevLoaderScript({ port: 4174 });
     assert.match(loader, /\/\/ @name\s+Google AI Search Keyboard Shortcuts \(Local Dev\)$/m);
     assert.match(loader, /\/\/ @namespace\s+https:\/\/github\.com\/hron\/google-ai-search-tampermonkey#dev$/m);
-    assert.match(loader, /\/\/ @match\s+https:\/\/gemini\.google\.com\/\*$/m);
-    assert.match(loader, /\/\/ @require\s+http:\/\/127\.0\.0\.1:4174\/dist\/google-ai-search-shortcuts\.user\.js$/m);
     assert.match(loader, /\/\/ @grant\s+GM_addStyle$/m);
-    assert.match(loader, /\/\/ @grant\s+GM_getValue$/m);
-    assert.match(loader, /\/\/ @grant\s+GM_setValue$/m);
-    assert.match(loader, /\/\/ @grant\s+GM_deleteValue$/m);
-    assert.match(loader, /\/\/ @grant\s+GM_openInTab$/m);
-    assert.match(loader, /\/\/ @noframes$/m);
-    assert.doesNotMatch(loader, /\bnew Function\b|\beval\(/, 'must not use eval/Function blocked by Gemini Trusted Types CSP');
+    assert.match(loader, /\/\/ @grant\s+GM_xmlhttpRequest$/m);
+    assert.match(loader, /\/\/ @connect\s+127\.0\.0\.1$/m);
+    assert.doesNotMatch(loader, /\/\/ @require\s/m, 'must not use cached @require');
     assert.doesNotThrow(() => new vm.Script(loader, { filename: 'dev-loader.user.js' }));
   });
 });

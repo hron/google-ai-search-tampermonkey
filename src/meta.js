@@ -19,13 +19,7 @@ export function createUserscriptHeader({ version }) {
 // @updateURL    ${RELEASE_DOWNLOAD_BASE}/google-ai-search-shortcuts.meta.js
 // @match        https://www.google.com/search*
 // @match        https://google.com/search*
-// @match        https://gemini.google.com/*
 // @grant        GM_addStyle
-// @grant        GM_getValue
-// @grant        GM_setValue
-// @grant        GM_deleteValue
-// @grant        GM_openInTab
-// @noframes
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=google.com
 // @run-at       document-idle
 // ==/UserScript==`;

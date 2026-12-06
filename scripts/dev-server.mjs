@@ -19,25 +19,56 @@ export function createDevLoaderScript({ port = PORT } = {}) {
   return `// ==UserScript==
 // @name         Google AI Search Keyboard Shortcuts (Local Dev)
 // @namespace    https://github.com/hron/google-ai-search-tampermonkey#dev
-// @version      0.1.0-dev
-// @description  Live local dev loader for Google AI Search Keyboard Shortcuts (loads the freshly built bundle via @require so strict CSP and Trusted Types on gemini.google.com are respected).
+// @version      0.0.0-dev
+// @description  Live local dev loader for Google AI Search Keyboard Shortcuts (fetches a fresh build on every page load via GM_xmlhttpRequest, bypassing Tampermonkey @require caching).
 // @author       Aleksei Gusev
 // @match        https://www.google.com/search*
 // @match        https://google.com/search*
-// @match        https://gemini.google.com/*
-// @require      ${bundleUrl}
 // @grant        GM_addStyle
-// @grant        GM_getValue
-// @grant        GM_setValue
-// @grant        GM_deleteValue
-// @grant        GM_openInTab
-// @noframes
+// @grant        GM_xmlhttpRequest
+// @connect      127.0.0.1
+// @connect      localhost
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=google.com
 // @run-at       document-idle
 // ==/UserScript==
 
-// Loaded via @require above (CSP + Trusted Types safe on both google.com and gemini.google.com).
-// In Tampermonkey Settings -> Externals -> Update Interval, set "Always" so F5 reloads pick up edits immediately.
+(function () {
+  'use strict';
+
+  const DEV_URL = '${bundleUrl}';
+
+  if (typeof GM_xmlhttpRequest !== 'function') {
+    console.error('[GAISM Dev] GM_xmlhttpRequest is unavailable. Check @grant metadata.');
+    return;
+  }
+
+  GM_xmlhttpRequest({
+    method: 'GET',
+    url: DEV_URL + '?t=' + Date.now(),
+    nocache: true,
+    onload(res) {
+      if (res.status !== 200) {
+        console.error('[GAISM Dev] Failed to fetch dev bundle:', res.status, DEV_URL);
+        return;
+      }
+      const buildHash = res.responseHeaders?.match(/^x-gaism-build-hash:\\s*(.+)$/im)?.[1]?.trim() || 'unknown';
+      const gmAddStyle = typeof GM_addStyle === 'function' ? GM_addStyle : undefined;
+      const pageCloneInto = typeof cloneInto === 'function' ? cloneInto : undefined;
+      try {
+        new Function('GM_addStyle', 'cloneInto', res.responseText + '\\n//# sourceURL=' + DEV_URL)(
+          gmAddStyle,
+          pageCloneInto,
+        );
+        console.info('[GAISM Dev] Loaded fresh build (' + buildHash + ', ' + res.responseText.length + 'B) from ' + DEV_URL);
+      } catch (err) {
+        console.error('[GAISM Dev] Failed to execute dev bundle:', err);
+      }
+    },
+    onerror(err) {
+      console.warn('[GAISM Dev] Local dev server is not reachable at ' + DEV_URL + '. Run \`npm run dev\`.', err);
+    },
+  });
+})();
 `;
 }
 

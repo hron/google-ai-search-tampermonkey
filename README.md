@@ -9,6 +9,11 @@ Toggle the AI Mode history sidebar from anywhere on the page by clicking the nat
 
 - **`Ctrl+B`** (or **`Cmd+B`**): expands the collapsed sidebar or collapses it when open (works across keyboard layouts and locales; leaves `Ctrl+Shift+B` and regular Google Search untouched).
 
+### `Ctrl+Shift+O` New Thread
+Start a new AI Mode thread from anywhere on the page — including while focused inside the prompt input box or inside thread search:
+
+- **`Ctrl+Shift+O`** (or **`Cmd+Shift+O`**): clicks the native `New thread` button in the collapsed rail or expanded sidebar (exiting Search threads mode automatically if needed; works across keyboard layouts and locales; leaves `Ctrl+O` and regular Google Search untouched).
+
 ### `Ctrl+M` Start Dictation
 Start voice dictation from anywhere on an AI Mode page by clicking the native Microphone button in the prompt input plate:
 
@@ -100,6 +105,7 @@ git push origin main --follow-tags
 - `src/features/page-scroll.js` — Smooth `PageUp` / `PageDown` and `ArrowUp` / `ArrowDown` scrolling while the prompt input is focused, plus global `Ctrl+Alt+[` / `Ctrl+Alt+]` (previous / next prompt) navigation.
 - `src/features/search-threads.js` — Keyboard-first `Ctrl+K` thread search & sidebar navigation.
 - `src/features/sidebar-toggle.js` — `Ctrl+B` / `Cmd+B` shortcut that toggles the sidebar via its native open/close buttons.
+- `src/features/new-thread.js` — `Ctrl+Shift+O` / `Cmd+Shift+O` shortcut that opens a new thread from anywhere on an AI Mode page via the native `New thread` button.
 - `src/features/dictation.js` — `Ctrl+M` shortcut that starts dictation via the native Microphone button.
 - `src/features/citation-chips.js` — Redirects synthetic (Vimium) clicks on citation chip overlay links to the chip button.
 - `src/main.js` — Feature bootstrapper.

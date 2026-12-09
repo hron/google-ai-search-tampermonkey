@@ -425,6 +425,19 @@
       });
     }
 
+    window.__newThreadClickCount = 0;
+    window.__lastNewThreadSource = null;
+    function recordNewThreadClick(source) {
+      window.__newThreadClickCount += 1;
+      window.__lastNewThreadSource = source;
+      const prompt = document.querySelector('textarea.ITIRGe');
+      if (prompt) prompt.focus();
+    }
+    const collapsedNewThreadBtn = document.querySelector('#collapsed-rail button[jsname="gGP3ve"]');
+    if (collapsedNewThreadBtn) {
+      collapsedNewThreadBtn.addEventListener('click', () => recordNewThreadClick('collapsed-rail'));
+    }
+
     // Mock Google AI Mode sidebar & Search threads (mirrors live DOM)
     const MOCK_THREADS = [
       { id: 'thread-1', title: 'Orbital mechanics overview', snippet: 'Kepler laws and transfer orbits' },
@@ -610,6 +623,7 @@
         newSpan.className = 'd2ZKhf';
         newSpan.textContent = 'New thread';
         newBtn.appendChild(newSpan);
+        newBtn.addEventListener('click', () => recordNewThreadClick('sidebar'));
 
         const searchBtn = document.createElement('button');
         searchBtn.type = 'button';

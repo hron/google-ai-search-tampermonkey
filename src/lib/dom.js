@@ -13,6 +13,9 @@ export const OPEN_SIDEBAR_BUTTON_SELECTOR =
 export const MICROPHONE_BUTTON_SELECTOR =
   'div[data-xid$="-input-plate"] button[data-xid="h4gG8"]:not([disabled]), div[data-xid$="-input-plate"] button[aria-label="Microphone"]:not([disabled]), button[data-xid="h4gG8"]:not([disabled]), button[aria-label="Microphone"]:not([disabled])';
 
+export const NEW_THREAD_BUTTON_SELECTOR =
+  'button[aria-label="New thread" i], a[aria-label="New thread" i], [role="button"][aria-label="New thread" i], button[title="New thread" i], button[jsname="gGP3ve"], button.UTNPFf, button[jsaction*="WIC9ce"]';
+
 const SIDEBAR_CONTENT_MARKER_SELECTOR =
   '[data-xid="threads-list-root"], [data-xid="aim-threads-view"]';
 
@@ -158,6 +161,168 @@ export function findCloseSidebarButton(sidebar) {
 
   const byClass = sidebar.querySelector('button.OxKcRe:not([disabled])');
   return byClass && !isElementHidden(byClass, sidebar) ? byClass : null;
+}
+
+export function findExitSearchButton(container) {
+  if (!container || typeof container.querySelector !== 'function') return null;
+  const byAria = container.querySelector('button[aria-label="Exit search"]:not([disabled])');
+  if (byAria && !isElementHidden(byAria, container)) return byAria;
+
+  // Structural fallback (locale-independent): the Exit search button sits
+  // inside the same search bar container directly before the search <input>.
+  const input = findSidebarSearchInput(container);
+  const searchBar = input?.parentElement || null;
+  if (searchBar && typeof searchBar.querySelectorAll === 'function') {
+    const buttons = Array.from(searchBar.querySelectorAll('button:not([disabled])')).filter(
+      (btn) => !isElementHidden(btn, container),
+    );
+    if (buttons.length > 0) {
+      return buttons[0];
+    }
+  }
+
+  return null;
+}
+
+export function isControlDisabled(el) {
+  if (!el) return true;
+  if (el.disabled === true) return true;
+  if (typeof el.hasAttribute === 'function' && el.hasAttribute('disabled')) return true;
+  if (typeof el.getAttribute === 'function' && el.getAttribute('aria-disabled') === 'true') {
+    return true;
+  }
+  return false;
+}
+
+function isVisibleControl(el, stopAt) {
+  return Boolean(el && !isElementHidden(el, stopAt) && !hasZeroSizeRect(el));
+}
+
+function pickBestControl(candidates) {
+  let firstDisabled = null;
+  for (const el of candidates) {
+    if (!isControlDisabled(el)) {
+      return { element: el, disabled: false };
+    }
+    if (!firstDisabled) {
+      firstDisabled = el;
+    }
+  }
+  return firstDisabled ? { element: firstDisabled, disabled: true } : null;
+}
+
+function findNewThreadControlInSidebar(sidebar) {
+  if (!sidebar || typeof sidebar.querySelectorAll !== 'function') return null;
+
+  const directMatches = Array.from(sidebar.querySelectorAll(NEW_THREAD_BUTTON_SELECTOR)).filter(
+    (el) =>
+      isVisibleControl(el, sidebar) &&
+      !el.getAttribute?.('data-thread-id') &&
+      !isInsideSidebarThreadList(el),
+  );
+  const direct = pickBestControl(directMatches);
+  if (direct) return direct;
+
+  const searchInput = findSidebarSearchInput(sidebar);
+  const searchBar = searchInput?.parentElement || null;
+  const headerControls = Array.from(sidebar.querySelectorAll('button, [role="button"], a')).filter(
+    (el) =>
+      isVisibleControl(el, sidebar) &&
+      !el.getAttribute?.('data-thread-id') &&
+      !isInsideSidebarThreadList(el) &&
+      !(searchBar && searchBar.contains?.(el)),
+  );
+
+  const byLabel = headerControls.filter((el) => {
+    const text = (el.textContent || '').trim();
+    const aria = (el.getAttribute?.('aria-label') || '').trim();
+    const title = (el.getAttribute?.('title') || '').trim();
+    return /^new\s+thread$/i.test(text) || /^new\s+thread$/i.test(aria) || /^new\s+thread$/i.test(title);
+  });
+  const semantic = pickBestControl(byLabel);
+  if (semantic) return semantic;
+
+  // Locale-independent structural fallback: in the sidebar action bar (outside
+  // Search threads mode), "New thread" is the 1st text-labeled button after
+  // excluding the icon-only Close sidebar button.
+  if (!searchInput) {
+    const closeBtn = findCloseSidebarButton(sidebar);
+    const actionBarButtons = headerControls.filter(
+      (el) =>
+        el.tagName === 'BUTTON' &&
+        el !== closeBtn &&
+        (el.textContent || '').trim().length > 0,
+    );
+    if (actionBarButtons.length >= 1) {
+      return { element: actionBarButtons[0], disabled: isControlDisabled(actionBarButtons[0]) };
+    }
+  }
+
+  return null;
+}
+
+function findNewThreadControlInCollapsedRail(doc) {
+  const openBtn = findOpenSidebarButton(doc);
+  if (!openBtn) return null;
+
+  let container = openBtn.parentElement;
+  for (let depth = 0; depth < 2 && container; depth += 1) {
+    if (container === doc.body || container === doc.documentElement) break;
+    if (typeof container.querySelector === 'function') {
+      if (container.querySelector('[role="main"], div[data-xid$="-input-plate"]')) {
+        break;
+      }
+    }
+    if (typeof container.querySelectorAll === 'function') {
+      const siblings = Array.from(container.querySelectorAll('button, [role="button"], a')).filter(
+        (el) =>
+          el !== openBtn &&
+          isVisibleControl(el) &&
+          !el.closest?.('div[data-xid$="-input-plate"]'),
+      );
+      if (siblings.length === 1) {
+        return { element: siblings[0], disabled: isControlDisabled(siblings[0]) };
+      }
+      if (siblings.length > 1) {
+        break;
+      }
+    }
+    container = container.parentElement;
+  }
+
+  return null;
+}
+
+export function findNewThreadControl(doc = document) {
+  if (!doc || typeof doc.querySelector !== 'function') return null;
+
+  const sidebar = findVisibleSidebarElement(doc);
+  if (sidebar) {
+    const inSidebar = findNewThreadControlInSidebar(sidebar);
+    if (inSidebar) return inSidebar;
+  }
+
+  if (typeof doc.querySelectorAll === 'function') {
+    const directMatches = Array.from(doc.querySelectorAll(NEW_THREAD_BUTTON_SELECTOR)).filter(
+      (el) =>
+        isVisibleControl(el) &&
+        !el.getAttribute?.('data-thread-id') &&
+        !isInsideSidebarThreadList(el),
+    );
+    const direct = pickBestControl(directMatches);
+    if (direct) return direct;
+  } else {
+    const el = doc.querySelector(NEW_THREAD_BUTTON_SELECTOR);
+    if (el && isVisibleControl(el) && !el.getAttribute?.('data-thread-id') && !isInsideSidebarThreadList(el)) {
+      return { element: el, disabled: isControlDisabled(el) };
+    }
+  }
+
+  if (!sidebar) {
+    return findNewThreadControlInCollapsedRail(doc);
+  }
+
+  return null;
 }
 
 export function toPageOptions(obj, doc = document) {

@@ -16,6 +16,7 @@ const SOURCE_FILES = [
   'src/features/page-scroll.js',
   'src/features/search-threads.js',
   'src/features/sidebar-toggle.js',
+  'src/features/new-thread.js',
   'src/features/dictation.js',
   'src/features/citation-chips.js',
   'src/main.js',

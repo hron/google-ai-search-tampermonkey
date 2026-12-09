@@ -220,6 +220,27 @@ async function verifyAiModeScenario(context, url, label) {
     await new Promise((r) => setTimeout(r, waitMs));
   };
 
+  const pressCtrlShift = async (key, waitMs = 250) => {
+    await send('input.performActions', {
+      context,
+      actions: [
+        {
+          type: 'key',
+          id: 'kbd',
+          actions: [
+            { type: 'keyDown', value: '\uE009' },
+            { type: 'keyDown', value: '\uE008' },
+            { type: 'keyDown', value: key },
+            { type: 'keyUp', value: key },
+            { type: 'keyUp', value: '\uE008' },
+            { type: 'keyUp', value: '\uE009' },
+          ],
+        },
+      ],
+    });
+    await new Promise((r) => setTimeout(r, waitMs));
+  };
+
   const typeText = async (text, waitMs = 150) => {
     const actions = [];
     for (const ch of text) {
@@ -505,6 +526,39 @@ async function verifyAiModeScenario(context, url, label) {
   });
   assert.equal(Number(micRes.result.value), 1, `${label}: Ctrl+M clicks the Microphone button`);
 
+  // --- Ctrl+Shift+O New Thread E2E ---
+  const getNewThreadState = () =>
+    evalJson(`(() => ({
+      count: window.__newThreadClickCount || 0,
+      source: window.__lastNewThreadSource || null,
+      promptValue: document.querySelector('textarea.ITIRGe')?.value ?? null,
+      promptFocused: Boolean(document.activeElement && document.activeElement.matches('textarea.ITIRGe')),
+    }))()`);
+
+  // 1. Prompt input focused, collapsed sidebar -> Ctrl+Shift+O clicks collapsed rail New thread button
+  await evalJson(`(() => { const ta = document.querySelector('textarea.ITIRGe'); ta.value = ''; ta.focus(); return true; })()`);
+  await pressCtrlShift('o', 200);
+  const afterCollapsedNewThread = await getNewThreadState();
+  assert.equal(afterCollapsedNewThread.count, 1, `${label}: Ctrl+Shift+O from focused prompt clicks New thread`);
+  assert.equal(afterCollapsedNewThread.source, 'collapsed-rail', `${label}: clicked collapsed rail New thread button`);
+  assert.equal(afterCollapsedNewThread.promptValue, '', `${label}: Ctrl+Shift+O must not insert characters into prompt`);
+
+  // 2. Expanded sidebar (default mode), prompt input focused -> Ctrl+Shift+O clicks sidebar New thread button
+  await pressCtrl('b', 250);
+  await evalJson(`(() => { document.querySelector('textarea.ITIRGe').focus(); return true; })()`);
+  await pressCtrlShift('o', 200);
+  const afterExpandedNewThread = await getNewThreadState();
+  assert.equal(afterExpandedNewThread.count, 2, `${label}: Ctrl+Shift+O with expanded sidebar clicks New thread`);
+  assert.equal(afterExpandedNewThread.source, 'sidebar', `${label}: clicked sidebar New thread button`);
+
+  // 3. Expanded sidebar in Search threads mode (search input focused) -> Ctrl+Shift+O exits search and clicks New thread
+  await pressCtrl('k', 250);
+  assert.equal((await getSearchState()).searchOpen, true, `${label}: Search threads active before Ctrl+Shift+O`);
+  await pressCtrlShift('o', 250);
+  const afterSearchNewThread = await getNewThreadState();
+  assert.equal(afterSearchNewThread.count, 3, `${label}: Ctrl+Shift+O from Search threads clicks New thread`);
+  assert.equal(afterSearchNewThread.source, 'sidebar', `${label}: clicked sidebar New thread button after exiting search`);
+
   console.log(`PASS: ${label}`);
 }
 
@@ -526,12 +580,15 @@ async function verifyRegularSearchUntouched(context, url, label) {
       ta.dispatchEvent(bEv);
       const mEv = new KeyboardEvent('keydown', { key: 'm', code: 'KeyM', ctrlKey: true, cancelable: true, bubbles: true });
       ta.dispatchEvent(mEv);
+      const oEv = new KeyboardEvent('keydown', { key: 'O', code: 'KeyO', ctrlKey: true, shiftKey: true, cancelable: true, bubbles: true });
+      ta.dispatchEvent(oEv);
       return {
         pageDownPrevented: pgEv.defaultPrevented,
         arrowDownPrevented: arrowEv.defaultPrevented,
         ctrlKPrevented: kEv.defaultPrevented,
         ctrlBPrevented: bEv.defaultPrevented,
         ctrlMPrevented: mEv.defaultPrevented,
+        ctrlShiftOPrevented: oEv.defaultPrevented,
       };
     })())`,
     target: { context },
@@ -543,6 +600,7 @@ async function verifyRegularSearchUntouched(context, url, label) {
   assert.equal(state.ctrlKPrevented, false, `${label}: Ctrl+K must not be hijacked on regular search`);
   assert.equal(state.ctrlBPrevented, false, `${label}: Ctrl+B must not be hijacked on regular search`);
   assert.equal(state.ctrlMPrevented, false, `${label}: Ctrl+M must not be hijacked on regular search`);
+  assert.equal(state.ctrlShiftOPrevented, false, `${label}: Ctrl+Shift+O must not be hijacked on regular search`);
   console.log(`PASS: ${label}`);
 }
 

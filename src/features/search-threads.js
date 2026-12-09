@@ -1,6 +1,7 @@
 import {
   OPEN_SIDEBAR_BUTTON_SELECTOR,
   findCloseSidebarButton,
+  findExitSearchButton,
   findOpenSidebarButton,
   findPromptInput,
   findSidebarSearchInput,
@@ -92,25 +93,6 @@ function findSearchThreadsTriggerButton(sidebar) {
   }
 
   return sidebar.querySelector('button[jsaction*="MR4M8b"]:not([disabled])') || null;
-}
-
-function findExitSearchButton(container) {
-  if (!container || typeof container.querySelector !== 'function') return null;
-  const byAria = container.querySelector('button[aria-label="Exit search"]:not([disabled])');
-  if (byAria) return byAria;
-
-  // Structural fallback (locale-independent): the Exit search button sits
-  // inside the same search bar container directly before the search <input>.
-  const input = findSidebarSearchInput(container);
-  const searchBar = input?.parentElement || null;
-  if (searchBar && typeof searchBar.querySelectorAll === 'function') {
-    const buttons = Array.from(searchBar.querySelectorAll('button:not([disabled])'));
-    if (buttons.length > 0) {
-      return buttons[0];
-    }
-  }
-
-  return null;
 }
 
 export function findSearchThreadsUI(doc = document) {
